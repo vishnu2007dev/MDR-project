@@ -1,0 +1,45 @@
+title: C2 Beaconing — Regular Interval HTTP Connections
+id: d5e7g9b3-4f1c-6a2d-c3e8-f6h9g4d5e1c7
+status: stable
+description: >
+  Detects potential C2 beaconing: regular-interval HTTP/HTTPS connections to
+  external IPs matching known C2 frameworks (Cobalt Strike, Metasploit, Empire).
+  Beaconing is characteristic of implants checking in with their operator.
+author: SOC Threat Hunting System
+date: 2026-07-01
+tags:
+  - attack.command_and_control
+  - attack.t1071.001
+logsource:
+  product: suricata
+  category: alert
+detection:
+  selection_cobalt:
+    alert.signature|contains:
+      - 'CobaltStrike'
+      - 'Cobalt Strike'
+      - 'BEACON'
+  selection_category:
+    alert.category|contains:
+      - 'Command and Control'
+      - 'Malware Command'
+  selection_pattern:
+    http.url|contains:
+      - '/jquery-'
+      - '/jquery.'
+      - '/push'
+      - '/poll'
+  condition: selection_cobalt or selection_category or selection_pattern
+falsepositives:
+  - Legitimate CDN traffic to jQuery
+  - Software update check-ins with regular intervals
+level: critical
+x-soc-engine:
+  mitre_technique: T1071.001
+  summary_keywords:
+    - C2
+    - beaconing
+    - CobaltStrike
+    - beacon
+    - command and control
+    - malware

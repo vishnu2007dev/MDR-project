@@ -1,0 +1,212 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# SOC Threat Hunting System — Docker Compose
+#
+# LEAN STACK (Phase 1–2): OpenSearch, OpenSearch Dashboards, Valkey, Ollama, TheHive
+# Add Phase 3+ services by uncommenting the sections at the bottom.
+#
+# Usage:
+#   Start:   docker-compose up -d
+#   Stop:    docker-compose down
+#   Logs:    docker-compose logs -f <service>
+#   Pull LLM models (run once after first start):
+#             docker exec soc-ollama ollama pull mistral:22b
+#             docker exec soc-ollama ollama pull mistral
+# ─────────────────────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+# Named volumes — Docker manages these on disk so data survives container restarts.
+# Without volumes, all data is lost when a container stops.
+volumes:
+  opensearch-data:
+  valkey-data:
+  ollama-data:
+  thehive-data:
+  # Phase 3+ volumes (uncomment when adding those services)
+  # misp-data:
+  # misp-db-data:
+  # cortex-data:
+  # wazuh-data:
+
+# A custom network so all containers can reach each other by service name
+# (e.g. "opensearch" resolves to the OpenSearch container's IP automatically)
+networks:
+  soc-net:
+    driver: bridge
+
+services:
+
+  # ── OpenSearch ──────────────────────────────────────────────────────────────
+  # What it does: stores and indexes all security alerts. Acts as the SIEM
+  # (Security Information and Event Management) database.
+  # Port 9200: REST API used by our opensearch_client.py
+  opensearch:
+    image: opensearchproject/opensearch:2.13.0
+    container_name: soc-opensearch
+    restart: unless-stopped
+    environment:
+      # Single-node mode — no cluster setup needed for development
+      - discovery.type=single-node
+      # Disable TLS and authentication for local dev — makes setup much simpler.
+      # In production, remove this and configure certificates.
+      - DISABLE_SECURITY_PLUGIN=true
+      # Heap size: give OpenSearch 1GB. On 32GB RAM this is conservative —
+      # increase to 2g if search performance is slow.
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    ports:
+      - "9200:9200"   # REST API
+      - "9600:9600"   # Performance analyser (optional, keep for debugging)
+    networks:
+      - soc-net
+    healthcheck:
+      # Verify OpenSearch is accepting requests before dependent services start
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ── OpenSearch Dashboards ───────────────────────────────────────────────────
+  # What it does: a web UI for OpenSearch — lets you browse, search, and
+  # visualise your indexed alerts without writing code. Also useful for
+  # verifying that alerts are being indexed correctly during development.
+  # Access at: http://localhost:5601
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.13.0
+    container_name: soc-opensearch-dashboards
+    restart: unless-stopped
+    environment:
+      - OPENSEARCH_HOSTS=["http://opensearch:9200"]
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+    ports:
+      - "5601:5601"
+    networks:
+      - soc-net
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+  # ── Valkey (Redis-compatible, fully open source) ───────────────────────────
+  # What it does: two jobs in this system:
+  #   1. Pub/sub channel — coordinator publishes HuntResult, dashboard subscribes
+  #   2. Shared agent state — agents write their status so the UI shows live progress
+  # Valkey is a drop-in replacement for Redis with a fully open-source license.
+  # Port 6379: standard Redis protocol — our redis client works without changes.
+  valkey:
+    image: valkey/valkey:7-alpine
+    container_name: soc-valkey
+    restart: unless-stopped
+    volumes:
+      - valkey-data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - soc-net
+    # Persist data to disk every 60 seconds if at least 1 key changed.
+    # Without this, all agent state is lost if Valkey restarts.
+    command: valkey-server --save 60 1 --loglevel warning
+
+  # ── Ollama (Local LLM Server) ───────────────────────────────────────────────
+  # What it does: runs large language models locally on your machine.
+  # Mistral 22B is pulled here and served via a REST API that our
+  # llm_client.py calls. No internet connection needed during hunts.
+  # Port 11434: Ollama REST API
+  #
+  # IMPORTANT: After first start, pull the models:
+  #   docker exec soc-ollama ollama pull mistral:22b   (~14GB download)
+  #   docker exec soc-ollama ollama pull mistral        (~4GB download)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: soc-ollama
+    restart: unless-stopped
+    volumes:
+      # Model weights are stored here — survives container restarts so you
+      # don't have to re-download 14GB every time
+      - ollama-data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - soc-net
+    # Give Ollama enough shared memory for large model inference
+    shm_size: "2gb"
+
+  # ── TheHive (Case Management) ───────────────────────────────────────────────
+  # What it does: when the verdict engine classifies something as suspicious
+  # or malicious, TheHive automatically creates an incident case with all
+  # evidence attached. SOC analysts use it to track investigation progress.
+  # Access at: http://localhost:9000
+  # Default credentials: admin@thehive.local / secret
+  #
+  # License note: TheHive 5 community edition is free but requires a
+  # license key from https://strangebee.com — register and activate after setup.
+  thehive:
+    image: strangebee/thehive:5
+    container_name: soc-thehive
+    restart: unless-stopped
+    volumes:
+      - thehive-data:/opt/thp/thehive/data
+    ports:
+      - "9000:9000"
+    networks:
+      - soc-net
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE 3+ SERVICES — Uncomment when needed
+# ─────────────────────────────────────────────────────────────────────────────
+
+#  misp-db:
+#    image: mysql:8.0
+#    container_name: soc-misp-db
+#    restart: unless-stopped
+#    environment:
+#      MYSQL_ROOT_PASSWORD: ${MISP_DB_ROOT_PASS:-misproot}
+#      MYSQL_DATABASE: misp
+#      MYSQL_USER: misp
+#      MYSQL_PASSWORD: ${MISP_DB_PASS:-misppass}
+#    volumes:
+#      - misp-db-data:/var/lib/mysql
+#    networks:
+#      - soc-net
+
+#  misp:
+#    image: coolacid/misp-docker:core-latest
+#    container_name: soc-misp
+#    restart: unless-stopped
+#    environment:
+#      - MYSQL_HOST=misp-db
+#      - MYSQL_DATABASE=misp
+#      - MYSQL_USER=misp
+#      - MYSQL_PASSWORD=${MISP_DB_PASS:-misppass}
+#    ports:
+#      - "8080:80"
+#    networks:
+#      - soc-net
+#    depends_on:
+#      - misp-db
+
+#  cortex:
+#    image: thehiveproject/cortex:3.1.7
+#    container_name: soc-cortex
+#    restart: unless-stopped
+#    ports:
+#      - "9001:9001"
+#    networks:
+#      - soc-net
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE 4 — Wazuh (uncomment when ready for real endpoint telemetry)
+# ─────────────────────────────────────────────────────────────────────────────
+
+#  wazuh-manager:
+#    image: wazuh/wazuh-manager:4.7.3
+#    container_name: soc-wazuh
+#    restart: unless-stopped
+#    ports:
+#      - "1514:1514/udp"   # agent syslog
+#      - "1515:1515"       # agent enrollment
+#      - "55000:55000"     # REST API (used by wazuh_agent.py)
+#    volumes:
+#      - wazuh-data:/var/ossec/data
+#    networks:
+#      - soc-net

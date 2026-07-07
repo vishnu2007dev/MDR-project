@@ -1,0 +1,41 @@
+title: PsExec Lateral Movement via Admin Shares
+id: b7c3e5f1-2d8a-4e9b-a1c6-d4f7e2b3c8a5
+status: stable
+description: >
+  Detects PsExec or PsExec-like tools being used for lateral movement.
+  PsExec creates a named pipe (\PSEXESVC) and installs a service to execute
+  commands remotely. Commonly used by attackers after gaining initial access.
+author: SOC Threat Hunting System
+date: 2026-07-01
+tags:
+  - attack.lateral_movement
+  - attack.t1021.002
+  - attack.execution
+  - attack.t1569.002
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection_pipe:
+    EventID: 5145
+    ShareName: IPC$
+    RelativeTargetName: PSEXESVC
+  selection_smb:
+    DestinationPort: 445
+    Initiated: 'true'
+  condition: selection_pipe or selection_smb
+falsepositives:
+  - Legitimate administrative use of PsExec by IT staff
+  - SCCM remote execution
+level: medium
+x-soc-engine:
+  mitre_technique: T1021.002
+  fields:
+    - path: _source.data.win.eventdata.relativeTargetName
+      operator: contains
+      values:
+        - PSEXESVC
+    - path: id.resp_p
+      operator: equals
+      values:
+        - '445'

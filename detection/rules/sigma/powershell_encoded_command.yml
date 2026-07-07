@@ -1,0 +1,44 @@
+title: PowerShell Encoded Command Execution
+id: c4d6f8a2-3e9b-5f1c-b2d7-e5g8f3c4d9b6
+status: stable
+description: >
+  Detects PowerShell executing Base64-encoded commands via the -EncodedCommand
+  parameter. Attackers encode commands to evade simple string-based detection.
+  Examples: downloading payloads, running Cobalt Strike stagers, exfiltrating data.
+author: SOC Threat Hunting System
+date: 2026-07-01
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.defense_evasion
+  - attack.t1027
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains:
+      - '-EncodedCommand'
+      - '-EnC'
+      - '-ec '
+      - '-encoded'
+  filter_legitimate:
+    # Some legitimate tools use encoded commands
+    ParentImage|startswith:
+      - 'C:\Program Files\Microsoft\Exchange Server'
+      - 'C:\Program Files\Microsoft SQL Server'
+  condition: selection and not filter_legitimate
+falsepositives:
+  - Legitimate automation scripts using encoded commands
+  - Exchange Server management tasks
+level: medium
+x-soc-engine:
+  mitre_technique: T1059.001
+  summary_keywords:
+    - EncodedCommand
+    - -enc
+    - powershell
+    - encoded

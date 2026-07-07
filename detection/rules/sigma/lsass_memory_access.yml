@@ -1,0 +1,57 @@
+title: LSASS Memory Access — Credential Dumping
+id: a9be4b2d-1c7e-4f3b-8d5a-e2f6c9b1a8d3
+status: stable
+description: >
+  Detects suspicious access to the LSASS process memory space.
+  LSASS (Local Security Authority Subsystem Service) stores Windows credential
+  hashes. Tools like Mimikatz, ProcDump, and Task Manager can dump it.
+  Any non-Windows process accessing LSASS with PROCESS_VM_READ is suspicious.
+author: SOC Threat Hunting System
+date: 2026-07-01
+modified: 2026-07-01
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+  - https://www.sans.org/blog/mimikatz-overview-defenses-and-detection/
+tags:
+  - attack.credential_access
+  - attack.t1003.001
+logsource:
+  product: windows
+  category: process_access
+detection:
+  selection:
+    TargetImage|endswith:
+      - '\lsass.exe'
+    GrantedAccess|contains:
+      - '0x1fffff'   # PROCESS_ALL_ACCESS
+      - '0x1010'     # PROCESS_VM_READ | PROCESS_QUERY_INFORMATION
+      - '0x1438'     # commonly seen with Mimikatz
+      - '0x143a'     # Mimikatz variant
+  filter_system:
+    SourceImage|startswith:
+      - 'C:\Windows\System32\'
+      - 'C:\Windows\SysWOW64\'
+  condition: selection and not filter_system
+falsepositives:
+  - Legitimate security tools (AV, EDR agents) accessing LSASS
+  - Windows error reporting (WerFault.exe)
+level: high
+# ── Engine integration fields ──────────────────────────────────────────────────
+# These fields tell our custom rule engine how to match this rule
+# against the raw_log dict in an Alert object.
+# path: dot-separated path into raw_log to the field
+# operator: contains | endswith | startswith | equals
+x-soc-engine:
+  mitre_technique: T1003.001
+  fields:
+    - path: _source.data.win.eventdata.targetImage
+      operator: endswith
+      values:
+        - lsass.exe
+    - path: _source.data.win.eventdata.grantedAccess
+      operator: contains
+      values:
+        - '0x1fffff'
+        - '0x1010'
+        - '0x1438'
+        - '0x143a'

@@ -1,0 +1,47 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# SOC Threat Hunting System — Python Dependencies
+# Install with: pip install -r requirements.txt
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Core utilities ────────────────────────────────────────────────────────────
+pydantic>=2.0              # runtime data validation — shared/schemas.py
+python-dotenv>=1.0         # .env file loader — shared/config.py
+loguru>=0.7                # modern logging library — shared/logger.py
+requests>=2.31             # HTTP client for all REST API calls
+
+# ── AI / Agent orchestration ──────────────────────────────────────────────────
+crewai>=0.80               # agent role definitions (Endpoint Analyst, etc.)
+pyautogen>=0.2             # agent-to-agent debate (AutoGen GroupChat)
+langchain>=0.2             # LLM chain utilities and tool abstractions
+langchain-community>=0.2   # community integrations (Ollama, OpenSearch, etc.)
+langgraph>=0.1             # stateful agent workflow graph (coordinator)
+ollama>=0.2                # Ollama Python client for local LLM calls
+
+# ── Security tools ────────────────────────────────────────────────────────────
+opensearch-py>=2.4         # OpenSearch client — siem/opensearch_client.py
+yara-python>=4.3           # YARA rule compilation and scanning
+sigma-cli>=0.10            # Sigma rule conversion to OpenSearch DSL
+pymisp>=2.4                # MISP threat intelligence API client
+pycti>=5.12                # OpenCTI GraphQL API client
+
+# ── Memory / Vector store ─────────────────────────────────────────────────────
+faiss-cpu>=1.7             # Facebook AI Similarity Search — agent memory
+chromadb>=0.4              # alternative persistent vector store
+sentence-transformers>=2.2 # text embeddings for vector similarity search
+
+# ── Data storage ──────────────────────────────────────────────────────────────
+sqlalchemy>=2.0            # ORM for SQLite/PostgreSQL — data/db.py
+redis>=5.0                 # Valkey/Redis client — data/redis_client.py
+psycopg2-binary>=2.9       # PostgreSQL driver (for production DB_URL)
+
+# ── UI ────────────────────────────────────────────────────────────────────────
+streamlit>=1.35            # interactive dashboard — ui/dashboard.py
+plotly>=5.20               # charts for metrics page
+
+# ── Streaming (optional) ──────────────────────────────────────────────────────
+kafka-python>=2.0          # Kafka producer — siem/kafka_producer.py
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+pytest>=8.0                # test runner
+pytest-asyncio>=0.23       # async test support
+responses>=0.25            # mock HTTP responses in tests
