@@ -1,29 +1,16 @@
-"""
-ui/dashboard.py — SOC Threat Hunter dashboard entry point.
-
-Run with:
-  cd soc-project && python -m streamlit run ui/dashboard.py
-"""
-
 import streamlit as st
 import sys, os
-
 _SOC_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SOC_ROOT not in sys.path:
     sys.path.insert(0, _SOC_ROOT)
-
 from ui.theme import inject_theme
-
 st.set_page_config(
     page_title="SOC Threat Hunter",
     page_icon="🛡",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
 inject_theme()
-
-# ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown(
         "<div style='padding:8px 0 16px'>"
@@ -56,8 +43,6 @@ with st.sidebar:
         "</div>",
         unsafe_allow_html=True,
     )
-
-# ── Landing ───────────────────────────────────────────────────────────────────
 st.markdown(
     "<div class='page-header'>"
     "<h1 style='margin:0'>SOC Threat Hunter</h1>"
@@ -65,8 +50,6 @@ st.markdown(
     "<p class='page-subtitle'>AI-powered multi-agent threat hunting across endpoint, network, and identity telemetry</p>",
     unsafe_allow_html=True,
 )
-
-# Status row
 c1, c2, c3, c4, c5 = st.columns(5)
 for col, label, value, colour in [
     (c1, "LLM",       "phi3:latest",  "#3b82f6"),
@@ -82,10 +65,7 @@ for col, label, value, colour in [
         f"</div>",
         unsafe_allow_html=True,
     )
-
 st.markdown("<br>", unsafe_allow_html=True)
-
-# How it works
 st.markdown("#### How a hunt works")
 steps = [
     ("01", "Pull", "Wazuh live alerts or synthetic data", "#3b82f6"),
@@ -95,7 +75,6 @@ steps = [
     ("05", "Debate", "AutoGen GroupChat if agents disagree", "#ec4899"),
     ("06", "Verdict", "Weighted scoring → benign / suspicious / malicious", "#22c55e"),
 ]
-
 cols = st.columns(6)
 for col, (num, title, desc, colour) in zip(cols, steps):
     col.markdown(
@@ -107,7 +86,6 @@ for col, (num, title, desc, colour) in zip(cols, steps):
         f"</div>",
         unsafe_allow_html=True,
     )
-
 st.markdown("<br>", unsafe_allow_html=True)
 st.markdown(
     "<div style='text-align:center;color:#334155;font-size:0.8rem'>"

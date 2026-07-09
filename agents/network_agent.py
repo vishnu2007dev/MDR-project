@@ -1,39 +1,18 @@
-"""
-agents/network_agent.py — Network Traffic Analyst agent.
-
-This agent specialises in network-based threat detection:
-  - C2 beaconing (regular-interval HTTP/HTTPS/DNS callbacks)
-  - DNS tunnelling (data exfiltration hidden in DNS queries)
-  - Lateral movement over SMB (port 445) and RDP (port 3389)
-  - Unusual port usage and protocol anomalies
-  - TLS certificate anomalies (self-signed certs on unusual ports)
-  - Data exfiltration patterns (large outbound transfers to external IPs)
-
-Data flow:
-  HuntState.alerts → build_alert_prompt() → LLMClient.chat_json()
-  → AgentFinding(**result) → HuntState.network_finding
-"""
-
 from __future__ import annotations
-
 from crewai import Agent, LLM
 from loguru import logger
-
 from agents.graph_state import HuntState
 from llm.llm_client import llm_client
 from llm.prompts import NETWORK_SYSTEM_PROMPT, build_alert_prompt
 from shared.config import settings
 from shared.schemas import AgentFinding, IOC
 from shared.logger import get_agent_logger
-
 log = get_agent_logger("network")
-
 _ollama_llm = LLM(
     model=f"ollama/{settings.ollama_model}",
     base_url=settings.ollama_url,
     temperature=0.1,
 )
-
 network_analyst = Agent(
     role="Senior Network Security Analyst",
     goal=(
@@ -51,44 +30,26 @@ network_analyst = Agent(
     verbose=False,
     allow_delegation=False,
 )
-
-
 def run_network_node(state: HuntState) -> HuntState:
-    """
-    LangGraph node: run the Network Analyst agent on the current hunt state.
-
-    Args:
-        state: Current HuntState with alerts populated.
-
-    Returns:
-        Updated HuntState with network_finding set.
-    """
     log.info(f"Network agent starting — {len(state['alerts'])} alerts")
-
     alerts = state["alerts"][:10]
     user_message = build_alert_prompt(alerts, hypothesis=state.get("hypothesis", ""))
-
     try:
         raw_result = llm_client.chat_json(
             system_prompt=NETWORK_SYSTEM_PROMPT,
             user_message=user_message,
         )
-
         finding = _parse_finding(raw_result)
         log.info(
             f"Network agent complete — technique={finding.mitre_technique}, "
             f"confidence={finding.confidence:.2f}"
         )
         return {**state, "network_finding": finding}
-
     except Exception as exc:
         log.error(f"Network agent failed: {exc}")
         fallback = _make_fallback_finding(f"Network agent error: {exc}")
         return {**state, "network_finding": fallback, "error": str(exc)}
-
-
 def _parse_finding(raw: dict) -> AgentFinding:
-    """Convert raw LLM dict into validated AgentFinding, forcing agent_name."""
     raw["agent_name"] = "network"
     raw_iocs = raw.pop("iocs", [])
     parsed_iocs: list[IOC] = []
@@ -105,10 +66,7 @@ def _parse_finding(raw: dict) -> AgentFinding:
         except Exception as exc:
             log.warning(f"Skipping malformed IOC {raw_ioc}: {exc}")
     return AgentFinding(**raw, iocs=parsed_iocs)
-
-
 def _normalise_ioc_type(raw_type: str) -> str:
-    """Map LLM-produced type strings to the accepted set: ip, domain, hash."""
     t = str(raw_type).lower().strip()
     if t in ("ip", "ipv4", "ipv6", "ip_address"):
         return "ip"
@@ -117,10 +75,7 @@ def _normalise_ioc_type(raw_type: str) -> str:
     if t in ("hash", "md5", "sha1", "sha256", "sha256hash", "file_hash"):
         return "hash"
     return "ip"
-
-
 def _make_fallback_finding(reason: str) -> AgentFinding:
-    """Fallback low-confidence finding for network agent failures."""
     return AgentFinding(
         agent_name="network",
         summary=f"Network agent could not complete analysis. {reason[:200]}",

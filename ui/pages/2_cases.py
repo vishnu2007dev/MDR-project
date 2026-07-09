@@ -1,47 +1,31 @@
-"""
-ui/pages/2_cases.py — Hunt history and TheHive case browser.
-"""
-
 import sys, os
 import streamlit as st
-
 _SOC_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _SOC_ROOT not in sys.path:
     sys.path.insert(0, _SOC_ROOT)
-
 from ui.theme import inject_theme
-
 st.set_page_config(page_title="Cases | SOC Threat Hunter", page_icon="🛡", layout="wide")
 inject_theme()
-
-
 @st.cache_resource(show_spinner=False)
 def _get_metrics_db():
     from data.metrics import MetricsDB
     return MetricsDB()
-
 @st.cache_resource(show_spinner=False)
 def _get_thehive():
     from soar.thehive_client import TheHiveClient
     return TheHiveClient()
-
-
 st.markdown(
     "<div class='page-header'><h1 style='margin:0'>Cases</h1></div>"
     "<p class='page-subtitle'>Hunt history, TheHive investigation cases, and analyst quality ratings</p>",
     unsafe_allow_html=True,
 )
-
 if st.button("Refresh", type="secondary"):
     st.cache_resource.clear()
     st.rerun()
-
 metrics_db = _get_metrics_db()
 thehive    = _get_thehive()
 summary    = metrics_db.get_summary()
 records    = metrics_db.get_recent(n=50)
-
-# ── Summary KPIs ──────────────────────────────────────────────────────────────
 if summary["total_hunts"] > 0:
     c1, c2, c3, c4, c5, c6 = st.columns(6)
     kpis = [
@@ -61,10 +45,7 @@ if summary["total_hunts"] > 0:
             unsafe_allow_html=True,
         )
     st.markdown("---")
-
-# ── Hunt history table ────────────────────────────────────────────────────────
 st.markdown("#### Recent Hunts")
-
 if not records:
     st.markdown(
         "<div style='background:#111827;border:1px solid #1e2a45;border-radius:8px;"
@@ -74,7 +55,6 @@ if not records:
     )
 else:
     VERDICT_COLOUR = {"malicious": "#ef4444", "suspicious": "#f59e0b", "benign": "#22c55e"}
-
     display = []
     for r in records:
         vc = VERDICT_COLOUR.get(r["verdict"], "#94a3b8")
@@ -89,7 +69,6 @@ else:
             "Debate":     "Yes" if r["debate_triggered"] else "No",
             "Quality":    r["reasoning_quality"] or "—",
         })
-
     st.dataframe(
         display,
         use_container_width=True,
@@ -98,8 +77,6 @@ else:
             "Score": st.column_config.ProgressColumn("Score", min_value=0, max_value=1, format="%.3f"),
         },
     )
-
-    # Quality rating
     st.markdown("---")
     st.markdown("#### Rate Agent Reasoning Quality")
     st.markdown(
@@ -123,11 +100,8 @@ else:
                 st.cache_resource.clear()
             else:
                 st.error("Could not save")
-
-# ── TheHive cases ─────────────────────────────────────────────────────────────
 st.markdown("---")
 st.markdown("#### TheHive Investigation Cases")
-
 if not thehive.is_available():
     st.markdown(
         "<div style='background:#1f0a0a;border:1px solid #ef444433;border-radius:6px;"

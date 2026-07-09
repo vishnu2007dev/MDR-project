@@ -1,40 +1,25 @@
-"""
-ui/pages/1_hunt.py — Live threat hunt console.
-"""
-
 import sys, os, time
 import streamlit as st
-
 _SOC_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _SOC_ROOT not in sys.path:
     sys.path.insert(0, _SOC_ROOT)
-
 from ui.theme import inject_theme
-
 st.set_page_config(
     page_title="Hunt | SOC Threat Hunter",
     page_icon="🛡",
     layout="wide",
 )
 inject_theme()
-
-
 @st.cache_resource(show_spinner="Initialising AI agents...")
 def _get_coordinator():
     from agents.coordinator import HuntCoordinator
     return HuntCoordinator()
-
-
-# ── Header ────────────────────────────────────────────────────────────────────
 st.markdown(
     "<div class='page-header'><h1 style='margin:0'>Threat Hunt Console</h1></div>"
     "<p class='page-subtitle'>Trigger the full multi-agent pipeline against live or synthetic telemetry</p>",
     unsafe_allow_html=True,
 )
-
-# ── Controls ──────────────────────────────────────────────────────────────────
 col_left, col_right = st.columns([3, 1])
-
 with col_left:
     hypothesis = st.text_area(
         "Threat hypothesis",
@@ -42,21 +27,15 @@ with col_left:
         height=90,
         label_visibility="collapsed",
     )
-
 with col_right:
     use_synthetic = st.checkbox("Synthetic data", value=True,
                                 help="Use synthetic alerts (safe for demo)")
     n_alerts = st.slider("Alerts", 3, 10, 5, label_visibility="visible")
-
 run_btn = st.button("Run Hunt", type="primary", use_container_width=True)
-
-# ── Hunt ──────────────────────────────────────────────────────────────────────
 if run_btn:
     coordinator = _get_coordinator()
-
     _progress = st.progress(0, text="Fetching alerts...")
     _status   = st.empty()
-
     with st.spinner("Agents hunting — this takes ~2 minutes..."):
         t0 = time.monotonic()
         _status.markdown(
@@ -75,10 +54,7 @@ if run_btn:
         except Exception as exc:
             st.error(f"Hunt failed: {exc}")
             st.stop()
-
-    # ── Result header ─────────────────────────────────────────────────────────
     st.markdown("---")
-
     VERDICT_COLOUR = {
         "malicious":  "#ef4444",
         "suspicious": "#f59e0b",
@@ -91,8 +67,6 @@ if run_btn:
     }
     vc = VERDICT_COLOUR.get(result.verdict, "#94a3b8")
     vb = VERDICT_BG.get(result.verdict, "#111827")
-
-    # Big verdict banner
     st.markdown(
         f"<div style='background:{vb};border:1px solid {vc}33;border-left:4px solid {vc};"
         f"border-radius:8px;padding:20px 24px;margin-bottom:16px;display:flex;"
@@ -115,8 +89,6 @@ if run_btn:
         f"</div>",
         unsafe_allow_html=True,
     )
-
-    # MITRE technique badges
     if result.mitre_techniques:
         badges = "".join(
             f"<span class='technique-badge'>{t}</span>"
@@ -129,10 +101,7 @@ if run_btn:
             f"</div>",
             unsafe_allow_html=True,
         )
-
-    # ── Agent findings ────────────────────────────────────────────────────────
     st.markdown("#### Agent Findings")
-
     AGENT_COLOUR = {
         "endpoint": "#3b82f6",
         "network":  "#8b5cf6",
@@ -145,17 +114,14 @@ if run_btn:
         "identity": "Identity",
         "intel":    "Intel",
     }
-
     for finding in result.findings:
         ac = AGENT_COLOUR.get(finding.agent_name, "#64748b")
         conf_pct = int(finding.confidence * 100)
-
         with st.expander(
             f"{AGENT_ICON.get(finding.agent_name, finding.agent_name).upper()} AGENT"
             f"  ·  {conf_pct}% confidence  ·  {finding.mitre_technique}",
             expanded=finding.confidence > 0.7,
         ):
-            # Confidence mini-bar
             st.markdown(
                 f"<div style='background:#0a0f1e;border:1px solid #1e2a45;border-radius:3px;"
                 f"height:4px;margin-bottom:12px;overflow:hidden'>"
@@ -163,13 +129,11 @@ if run_btn:
                 f"</div>",
                 unsafe_allow_html=True,
             )
-
             st.markdown(
                 f"<div style='color:#cbd5e1;font-size:0.875rem;line-height:1.6;margin-bottom:12px'>"
                 f"{finding.summary}</div>",
                 unsafe_allow_html=True,
             )
-
             st.markdown(
                 f"<div style='background:#0f172a;border:1px solid #1e2a45;border-left:3px solid #3b82f6;"
                 f"border-radius:4px;padding:8px 12px;font-size:0.8rem;color:#94a3b8'>"
@@ -177,7 +141,6 @@ if run_btn:
                 f"</div>",
                 unsafe_allow_html=True,
             )
-
             if finding.iocs:
                 st.markdown(
                     f"<div style='margin-top:12px;font-size:0.7rem;color:#475569;"
@@ -191,8 +154,6 @@ if run_btn:
                     for ioc in finding.iocs[:10]
                 ]
                 st.dataframe(ioc_data, use_container_width=True, hide_index=True)
-
-    # ── TheHive notification ──────────────────────────────────────────────────
     if result.verdict in ("malicious", "suspicious"):
         vc2 = "#ef4444" if result.verdict == "malicious" else "#f59e0b"
         label = "MALICIOUS VERDICT" if result.verdict == "malicious" else "SUSPICIOUS VERDICT"
@@ -207,6 +168,5 @@ if run_btn:
             f"</div>",
             unsafe_allow_html=True,
         )
-
     st.session_state["last_result"]  = result
     st.session_state["last_hunt_id"] = result.hunt_id
