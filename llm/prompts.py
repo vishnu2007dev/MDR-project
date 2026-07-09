@@ -1,3 +1,4 @@
+﻿# sruthi and vishnu
 from __future__ import annotations
 from shared.schemas import Alert
 VALID_TECHNIQUES: frozenset[str] = frozenset({

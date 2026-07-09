@@ -1,3 +1,4 @@
+﻿# sruthi and vishnu
 from __future__ import annotations
 from loguru import logger
 from shared.config import settings
