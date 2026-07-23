@@ -1,5 +1,7 @@
 # ── Secrets — NEVER commit these ─────────────────────────────────────────────
 .env
+.env.*
+!.env.example
 
 # ── Python ────────────────────────────────────────────────────────────────────
 __pycache__/
@@ -11,6 +13,7 @@ __pycache__/
 dist/
 build/
 .eggs/
+.pytest_cache/
 
 # ── Virtual environments ──────────────────────────────────────────────────────
 venv/
@@ -31,6 +34,9 @@ attack_sim/results/
 # ── Logs ──────────────────────────────────────────────────────────────────────
 logs/
 *.log
+
+# ── Vendored DFIR-IRIS upstream clone (deploy via docker images + infra/iris compose)
+infra/iris/iris-web/
 
 # ── IDE ───────────────────────────────────────────────────────────────────────
 .vscode/

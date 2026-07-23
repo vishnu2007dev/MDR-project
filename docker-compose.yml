@@ -1,7 +1,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # SOC Threat Hunting System — Docker Compose
 #
-# LEAN STACK (Phase 1–2): OpenSearch, OpenSearch Dashboards, Valkey, Ollama, TheHive
+# LEAN STACK (Phase 1–2): OpenSearch, OpenSearch Dashboards, Valkey, Ollama
+# Case management: DFIR-IRIS (see infra/iris/iris-web — port 8444)
 # Add Phase 3+ services by uncommenting the sections at the bottom.
 #
 # Usage:

@@ -1,18 +1,27 @@
-﻿# sruthi and vishnu
+﻿"""
+ui/pages/3_metrics.py — Evaluation metrics and detection accuracy charts.
+"""
+
 import sys, os
 import streamlit as st
+
 _SOC_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _SOC_ROOT not in sys.path:
     sys.path.insert(0, _SOC_ROOT)
+
 from ui.theme import inject_theme
+
 st.set_page_config(page_title="Metrics | SOC Threat Hunter", page_icon="🛡", layout="wide")
 inject_theme()
+
 try:
     import plotly.express as px
     import plotly.graph_objects as go
     _PLOTLY = True
 except ImportError:
     _PLOTLY = False
+
+# Dark plotly theme to match the UI
 _PLOTLY_LAYOUT = dict(
     paper_bgcolor="#0a0f1e",
     plot_bgcolor="#111827",
@@ -23,21 +32,28 @@ _PLOTLY_LAYOUT = dict(
     yaxis=dict(gridcolor="#1e2a45", linecolor="#1e2a45", zerolinecolor="#1e2a45"),
     margin=dict(l=40, r=20, t=40, b=40),
 )
+
+
 @st.cache_resource(show_spinner=False)
 def _get_metrics_db():
     from data.metrics import MetricsDB
     return MetricsDB()
+
+
 st.markdown(
     "<div class='page-header'><h1 style='margin:0'>Metrics</h1></div>"
-    "<p class='page-subtitle'>Detection accuracy, false positive rate, and agent performance — evaluation evidence</p>",
+    "<p class='page-subtitle'>Agent performance, hunt duration, and verdict trends — evaluation evidence</p>",
     unsafe_allow_html=True,
 )
+
 if st.button("Refresh", type="secondary"):
     st.cache_resource.clear()
     st.rerun()
+
 metrics_db = _get_metrics_db()
 summary    = metrics_db.get_summary()
 records    = metrics_db.get_recent(n=200)
+
 if summary["total_hunts"] == 0:
     st.markdown(
         "<div style='background:#111827;border:1px solid #1e2a45;border-radius:8px;"
@@ -46,15 +62,14 @@ if summary["total_hunts"] == 0:
         unsafe_allow_html=True,
     )
     st.stop()
-c1, c2, c3, c4, c5, c6 = st.columns(6)
-acc = summary["detection_accuracy"]
+
+# ── KPI row ───────────────────────────────────────────────────────────────────
+c1, c2, c3, c4 = st.columns(4)
 kpis = [
-    (c1, "Total Hunts",       str(summary["total_hunts"]),                         "#3b82f6"),
-    (c2, "Avg Confidence",    f"{summary['avg_confidence']:.2f}",                  "#a78bfa"),
-    (c3, "Avg Duration",      f"{summary['avg_duration_s']:.0f}s",                 "#06b6d4"),
-    (c4, "Detection Acc.",    f"{acc:.0%}" if acc is not None else "N/A",           "#22c55e"),
-    (c5, "False Pos. Rate",   f"{summary['false_positive_rate']:.1%}",             "#ef4444"),
-    (c6, "Debate Rate",       f"{summary['debate_rate']:.1%}",                     "#f59e0b"),
+    (c1, "Total Hunts",    str(summary["total_hunts"]),            "#3b82f6"),
+    (c2, "Avg Confidence", f"{int(round(summary['avg_confidence'] * 100))}%", "#a78bfa"),
+    (c3, "Avg Duration",   f"{summary['avg_duration_s']:.0f}s",    "#06b6d4"),
+    (c4, "Debate Rate",    f"{summary['debate_rate']:.1%}",        "#f59e0b"),
 ]
 for col, label, val, colour in kpis:
     col.markdown(
@@ -64,11 +79,16 @@ for col, label, val, colour in kpis:
         f"</div>",
         unsafe_allow_html=True,
     )
+
 st.markdown("---")
+
 if not _PLOTLY:
     st.warning("Install plotly (`pip install plotly`) for interactive charts.")
     st.stop()
+
+# ── Row 1: Verdict pie + Score over time ──────────────────────────────────────
 r1c1, r1c2 = st.columns([1, 2])
+
 with r1c1:
     fig_pie = go.Figure(go.Pie(
         labels=["Malicious", "Suspicious", "Benign"],
@@ -84,6 +104,7 @@ with r1c1:
         **_PLOTLY_LAYOUT,
     )
     st.plotly_chart(fig_pie, use_container_width=True)
+
 with r1c2:
     if len(records) >= 2:
         COLOUR_MAP = {"malicious": "#ef4444", "suspicious": "#f59e0b", "benign": "#22c55e"}
@@ -110,7 +131,10 @@ with r1c2:
             **_PLOTLY_LAYOUT,
         )
         st.plotly_chart(fig_line, use_container_width=True)
+
+# ── Row 2: Confidence histogram + Duration bar ────────────────────────────────
 r2c1, r2c2 = st.columns(2)
+
 with r2c1:
     conf_values = [r["avg_confidence"] for r in records if r["avg_confidence"] > 0]
     if conf_values:
@@ -129,6 +153,7 @@ with r2c1:
             **_PLOTLY_LAYOUT,
         )
         st.plotly_chart(fig_hist, use_container_width=True)
+
 with r2c2:
     dur_records = [r for r in records if r.get("duration_s", 0) > 0]
     if len(dur_records) >= 2:
@@ -145,6 +170,8 @@ with r2c2:
             **_PLOTLY_LAYOUT,
         )
         st.plotly_chart(fig_dur, use_container_width=True)
+
+# ── Reasoning quality ─────────────────────────────────────────────────────────
 scored = [r for r in records if r.get("reasoning_quality", 0) and r["reasoning_quality"] > 0]
 if scored:
     st.markdown("---")
@@ -174,6 +201,7 @@ if scored:
         **_PLOTLY_LAYOUT,
     )
     st.plotly_chart(fig_q, use_container_width=True)
+
 st.markdown(
     "<p style='text-align:center;color:#1e2a45;font-size:0.75rem;margin-top:24px'>"
     "Metrics auto-recorded after every hunt · Rate quality in the Cases page</p>",
